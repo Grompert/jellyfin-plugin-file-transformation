@@ -13,10 +13,14 @@ namespace Jellyfin.Plugin.FileTransformation.Infrastructure
     public sealed class FileTransformationMiddleware
     {
         private readonly RequestDelegate m_next;
+        private readonly PathString m_baseUrl;
 
-        public FileTransformationMiddleware(RequestDelegate next)
+        public FileTransformationMiddleware(RequestDelegate next, string baseUrl)
         {
             m_next = next;
+            m_baseUrl = string.IsNullOrEmpty(baseUrl) || baseUrl == "/"
+                ? PathString.Empty
+                : new PathString(baseUrl.TrimEnd('/'));
         }
 
         public async Task InvokeAsync(
@@ -24,21 +28,31 @@ namespace Jellyfin.Plugin.FileTransformation.Infrastructure
             IWebFileTransformationReadService readService,
             ILogger<FileTransformationMiddleware> logger)
         {
-            string path = context.Request.Path.Value ?? string.Empty;
+            PathString applicationPath = context.Request.Path;
 
-            // Fast path: only intercept /web/ paths.
-            // Also handle /web (no trailing slash) which Jellyfin redirects.
-            int webIndex = path.IndexOf("/web/", StringComparison.OrdinalIgnoreCase);
-            if (webIndex < 0 && !path.EndsWith("/web", StringComparison.OrdinalIgnoreCase))
+            // This startup-filter middleware runs before Jellyfin maps its configured BaseUrl,
+            // so PathBase is normally empty here and Path still contains that prefix. Also
+            // support an already-split PathBase for compatibility with other hosting pipelines.
+            if (!context.Request.PathBase.HasValue && m_baseUrl.HasValue
+                && !applicationPath.StartsWithSegments(m_baseUrl, StringComparison.OrdinalIgnoreCase, out applicationPath))
             {
                 await m_next(context);
                 return;
             }
 
-            // Extract the relative path after /web/
-            // When path is "/web/" or "/web", resolve to "index.html" since
-            // Jellyfin's UseDefaultFiles serves index.html for the root.
-            string relativePath = webIndex >= 0 ? path.Substring(webIndex + 5) : string.Empty;
+            // Match /web as a complete path segment. This deliberately excludes independent
+            // plugin applications such as /Moonfin/Web and partial matches such as /web-other.
+            if (!applicationPath.StartsWithSegments("/web", StringComparison.OrdinalIgnoreCase, out PathString remainingPath))
+            {
+                await m_next(context);
+                return;
+            }
+
+            // StartsWithSegments returns the remainder with its leading slash. Remove exactly
+            // that separator so unusual duplicate slashes retain their previous behaviour.
+            string relativePath = remainingPath.HasValue
+                ? remainingPath.Value!.Substring(1)
+                : string.Empty;
             if (string.IsNullOrEmpty(relativePath))
             {
                 relativePath = "index.html";

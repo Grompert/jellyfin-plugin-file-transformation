@@ -2,6 +2,8 @@
 Microsoft Visual Studio Solution File, Format Version 12.00
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Jellyfin.Plugin.FileTransformation", "Jellyfin.Plugin.FileTransformation\Jellyfin.Plugin.FileTransformation.csproj", "{EA064313-1417-4D25-9FB1-78AD0F9C094C}"
 EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Jellyfin.Plugin.FileTransformation.Tests", "Jellyfin.Plugin.FileTransformation.Tests\Jellyfin.Plugin.FileTransformation.Tests.csproj", "{8C762DF8-05EC-4B2D-A0A7-751590B7D717}"
+EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
 		Debug|Any CPU = Debug|Any CPU
@@ -12,5 +14,9 @@ Global
 		{EA064313-1417-4D25-9FB1-78AD0F9C094C}.Debug|Any CPU.Build.0 = Debug|Any CPU
 		{EA064313-1417-4D25-9FB1-78AD0F9C094C}.Release|Any CPU.ActiveCfg = Release|Any CPU
 		{EA064313-1417-4D25-9FB1-78AD0F9C094C}.Release|Any CPU.Build.0 = Release|Any CPU
+		{8C762DF8-05EC-4B2D-A0A7-751590B7D717}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{8C762DF8-05EC-4B2D-A0A7-751590B7D717}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{8C762DF8-05EC-4B2D-A0A7-751590B7D717}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{8C762DF8-05EC-4B2D-A0A7-751590B7D717}.Release|Any CPU.Build.0 = Release|Any CPU
 	EndGlobalSection
 EndGlobal
