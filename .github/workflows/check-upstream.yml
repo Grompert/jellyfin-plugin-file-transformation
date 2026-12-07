@@ -1,0 +1,57 @@
+name: Check upstream compatibility
+
+on:
+  schedule:
+    - cron: '17 23 * * *'
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: [.github/workflows/check-upstream.yml]
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Try merging upstream main
+        id: merge
+        shell: bash
+        run: |
+          git fetch --no-tags https://github.com/IAmParadox27/jellyfin-plugin-file-transformation.git refs/heads/main
+          upstream_commit=$(git rev-parse FETCH_HEAD)
+          printf 'Fork commit: `%s`\n\nUpstream commit: `%s`\n\n' "$(git rev-parse HEAD)" "$upstream_commit" >> "$GITHUB_STEP_SUMMARY"
+
+          if git merge-base --is-ancestor "$upstream_commit" HEAD; then
+            echo 'Upstream main is already included in this checkout.' >> "$GITHUB_STEP_SUMMARY"
+          elif git -c user.name=Contributor -c user.email=contributor@example.invalid merge --no-commit --no-ff "$upstream_commit"; then
+            echo 'upstream_ahead=true' >> "$GITHUB_OUTPUT"
+            echo 'Upstream main merged cleanly in the runner.' >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo 'The trial merge failed. See the job log for details.' >> "$GITHUB_STEP_SUMMARY"
+            git status --short
+            exit 1
+          fi
+
+      - uses: actions/setup-dotnet@v5
+        if: steps.merge.outputs.upstream_ahead == 'true' || github.event_name != 'schedule'
+        with:
+          dotnet-version: '10.0.x'
+
+      - name: Build and test against Jellyfin 12.4.0
+        if: steps.merge.outputs.upstream_ahead == 'true' || github.event_name != 'schedule'
+        shell: bash
+        run: |
+          if dotnet test src/Jellyfin.Plugin.FileTransformation.Tests/Jellyfin.Plugin.FileTransformation.Tests.csproj -c Release -p:JellyfinVersion=12.4.0 --nologo; then
+            echo 'The Release build and regression tests passed against Jellyfin 12.4.0.' >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo 'Build or test verification failed. See the job log for details.' >> "$GITHUB_STEP_SUMMARY"
+            exit 1
+          fi
